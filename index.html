@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Smart To‑Do List</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg: #0f172a;          /* slate-900 */
+      --panel: #111827;       /* gray-900 */
+      --muted: #94a3b8;       /* slate-400 */
+      --text: #e2e8f0;        /* slate-200 */
+      --accent: #6366f1;      /* indigo-500 */
+      --accent-2: #22c55e;    /* green-500 */
+      --danger: #ef4444;      /* red-500 */
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body{
+      margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1200px 800px at 80% -10%, rgba(99,102,241,.15), transparent 40%),
+                  radial-gradient(900px 600px at -10% -20%, rgba(34,197,94,.12), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+    }
+    .wrap{ max-width: 900px; margin: 48px auto; padding: 0 16px; }
+    header{
+      display:flex; align-items:center; justify-content:space-between; gap: 16px; margin-bottom: 18px;
+    }
+    .title{ font-weight:800; letter-spacing: .4px; font-size: clamp(22px, 4vw, 34px); }
+    .sub{ color: var(--muted); font-size: 14px; }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border: 1px solid rgba(148,163,184,.15);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+    }
+
+    .controls{ display:grid; grid-template-columns: 1fr 150px 130px; gap: 10px; padding: 16px; }
+    .controls input, .controls button, .controls select{
+      border: 1px solid rgba(148,163,184,.25);
+      background: #0b1220; color: var(--text);
+      padding: 12px 14px; border-radius: 12px; font-size: 14px;
+      outline: none; transition: border .2s, transform .08s;
+    }
+    .controls input:focus, .controls select:focus{ border-color: var(--accent); }
+    .controls button{ cursor: pointer; font-weight: 600; background: linear-gradient(180deg, #6366f1, #4f46e5); border: none; }
+    .controls button:active{ transform: translateY(1px) scale(.998); }
+
+    .toolbar{ display:flex; flex-wrap:wrap; align-items:center; gap: 10px; padding: 12px 16px; border-top: 1px solid rgba(148,163,184,.12); }
+    .pill{
+      padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(148,163,184,.25);
+      background:#0b1220; color: var(--text); cursor:pointer; font-size: 13px; line-height:1;
+    }
+    .pill.active{ border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,.25) inset; }
+    .pill.clear{ border-color: rgba(239,68,68,.5); }
+
+    .search{ flex:1; display:flex; gap:8px; }
+    .search input{ flex:1; }
+
+    ul#list{ list-style:none; margin:0; padding: 8px 8px 12px; }
+    .item{ display:grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items:center;
+           padding: 12px; margin: 10px 8px; border: 1px solid rgba(148,163,184,.18);
+           background: rgba(15,23,42,.65); border-radius: 14px; box-shadow: var(--shadow);
+    }
+    .item[draggable="true"]{ cursor: grab; }
+    .item.dragging{ opacity:.6; }
+
+    .chk{ width:22px; height:22px; accent-color: var(--accent-2); cursor:pointer; }
+
+    .text{ display:flex; flex-direction:column; gap:4px; }
+    .text .main{ font-size: 15px; }
+    .text .meta{ font-size:12px; color: var(--muted); }
+    .text .main.done{ text-decoration: line-through; color: #94a3b8; }
+
+    .actions{ display:flex; gap:8px; }
+    .btn{ padding:8px 10px; font-size:12px; border-radius: 10px; border:1px solid rgba(148,163,184,.25); background:#0b1220; color:var(--text); cursor:pointer; }
+    .btn:hover{ border-color: var(--accent); }
+    .btn.danger{ border-color: rgba(239,68,68,.6); }
+
+    .footer{ display:flex; justify-content:space-between; align-items:center; padding: 12px 16px; border-top: 1px solid rgba(148,163,184,.12); color: var(--muted); font-size: 14px; }
+
+    @media (max-width: 720px){
+      .controls{ grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="title">Smart To‑Do List</div>
+        <div class="sub">Add tasks, set optional due dates, filter, search, drag to reorder. Auto‑saves to your browser.</div>
+      </div>
+    </header>
+
+    <section class="card" aria-labelledby="addTaskHeading">
+      <h2 id="addTaskHeading" class="visually-hidden" style="position:absolute;left:-9999px;">Add a new task</h2>
+      <div class="controls" role="group" aria-label="Add new task">
+        <input id="taskInput" type="text" placeholder="What do you need to do? (e.g., Submit assignment)" aria-label="Task title" maxlength="160" />
+        <input id="dueInput" type="date" aria-label="Due date (optional)" />
+        <button id="addBtn" title="Add task (Enter)">Add Task</button>
+      </div>
+      <div class="toolbar" role="toolbar" aria-label="Filters and search">
+        <div class="filters" style="display:flex; gap:8px;">
+          <button class="pill active" data-filter="all" aria-pressed="true">All</button>
+          <button class="pill" data-filter="active" aria-pressed="false">Active</button>
+          <button class="pill" data-filter="completed" aria-pressed="false">Completed</button>
+        </div>
+        <div class="search">
+          <input id="searchInput" type="search" placeholder="Search tasks…" aria-label="Search tasks" />
+          <button class="pill clear" id="clearCompletedBtn" title="Remove completed tasks">Clear Completed</button>
+        </div>
+      </div>
+
+      <ul id="list" aria-live="polite"></ul>
+
+      <div class="footer">
+        <span id="count">0 items</span>
+        <span>Tip: Double‑click a task to edit ✍️</span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // --- Simple, accessible, localStorage‑backed To‑Do List ---
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+    const STORAGE_KEY = 'todo-items-v1';
+    let state = {
+      items: load(),
+      filter: 'all',
+      search: ''
+    };
+
+    function uid(){ return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+    function load(){
+      try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch{ return []; }
+    }
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items)); }
+
+    function addItem(text, due){
+      if(!text || !text.trim()) return;
+      state.items.push({ id: uid(), text: text.trim(), completed: false, created: Date.now(), due: due || '' });
+      save(); render();
+    }
+
+    function deleteItem(id){
+      state.items = state.items.filter(x => x.id !== id);
+      save(); render();
+    }
+
+    function toggle(id){
+      const item = state.items.find(x => x.id === id); if(!item) return;
+      item.completed = !item.completed; save(); render();
+    }
+
+    function updateText(id, newText){
+      const item = state.items.find(x => x.id === id); if(!item) return;
+      item.text = newText.trim() || item.text; save(); render();
+    }
+
+    function clearCompleted(){
+      state.items = state.items.filter(x => !x.completed); save(); render();
+    }
+
+    function setFilter(f){ state.filter = f; render(); }
+    function setSearch(q){ state.search = q.toLowerCase(); render(); }
+
+    function filtered(){
+      return state.items
+        .filter(x => {
+          if(state.filter === 'active') return !x.completed;
+          if(state.filter === 'completed') return x.completed;
+          return true;
+        })
+        .filter(x => x.text.toLowerCase().includes(state.search));
+    }
+
+    function formatDate(iso){
+      if(!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' });
+    }
+
+    function render(){
+      // Update filter button states
+      $$('.pill[data-filter]').forEach(btn => {
+        const on = btn.dataset.filter === state.filter;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on);
+      });
+
+      const list = $('#list');
+      list.innerHTML = '';
+
+      const items = filtered();
+      for(const it of items){
+        const li = document.createElement('li');
+        li.className = 'item';
+        li.draggable = true;
+        li.dataset.id = it.id;
+
+        const chk = document.createElement('input');
+        chk.type = 'checkbox'; chk.className = 'chk'; chk.checked = it.completed;
+        chk.addEventListener('change', () => toggle(it.id));
+
+        const text = document.createElement('div');
+        text.className = 'text';
+        const main = document.createElement('div');
+        main.className = 'main' + (it.completed ? ' done' : '');
+        main.textContent = it.text;
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = [it.due ? `Due: ${formatDate(it.due)}` : '', new Date(it.created).toLocaleString()]
+          .filter(Boolean).join(' • ');
+        text.append(main, meta);
+
+        // Inline edit on double‑click
+        main.addEventListener('dblclick', () => startInlineEdit(main, it));
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const editBtn = btn('Edit', () => startInlineEdit(main, it));
+        const delBtn = btn('Delete', () => deleteItem(it.id), 'danger');
+        actions.append(editBtn, delBtn);
+
+        li.append(chk, text, actions);
+        list.append(li);
+      }
+
+      // Drag & drop reordering (affects underlying array order)
+      $$('#list .item').forEach(el => {
+        el.addEventListener('dragstart', e => { el.classList.add('dragging'); e.dataTransfer.setData('text/plain', el.dataset.id); });
+        el.addEventListener('dragend',   () => el.classList.remove('dragging'));
+      });
+      list.addEventListener('dragover', e => {
+        e.preventDefault();
+        const after = getDragAfterElement(list, e.clientY);
+        const dragging = $('.item.dragging');
+        if(!dragging) return;
+        if(after == null) list.appendChild(dragging); else list.insertBefore(dragging, after);
+      });
+      list.addEventListener('drop', () => {
+        const newOrder = $$('#list .item').map(li => li.dataset.id);
+        state.items.sort((a,b) => newOrder.indexOf(a.id) - newOrder.indexOf(b.id));
+        save();
+      });
+
+      $('#count').textContent = `${state.items.length} item${state.items.length!==1?'s':''}`;
+    }
+
+    function btn(label, onClick, extra){
+      const b = document.createElement('button');
+      b.className = 'btn' + (extra? ' ' + extra: '');
+      b.textContent = label; b.addEventListener('click', onClick); return b;
+    }
+
+    function startInlineEdit(mainEl, item){
+      const input = document.createElement('input');
+      input.type = 'text'; input.value = item.text; input.maxLength = 160;
+      input.className = 'inline-edit';
+      input.style.cssText = 'padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,.35);background:#0b1220;color:var(--text);width:100%';
+      mainEl.replaceWith(input);
+      input.focus(); input.select();
+      const commit = () => { updateText(item.id, input.value); };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', e => { if(e.key==='Enter') commit(); if(e.key==='Escape') render(); });
+    }
+
+    function getDragAfterElement(container, y){
+      const els = [...container.querySelectorAll('.item:not(.dragging)')];
+      return els.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if(offset < 0 && offset > closest.offset) return { offset, element: child };
+        else return closest;
+      }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    // --- Event wiring ---
+    $('#addBtn').addEventListener('click', () => {
+      addItem($('#taskInput').value, $('#dueInput').value);
+      $('#taskInput').value = ''; $('#dueInput').value=''; $('#taskInput').focus();
+    });
+    $('#taskInput').addEventListener('keydown', e => { if(e.key==='Enter') $('#addBtn').click(); });
+
+    $$('.pill[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter)));
+    $('#searchInput').addEventListener('input', e => setSearch(e.target.value));
+    $('#clearCompletedBtn').addEventListener('click', clearCompleted);
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
